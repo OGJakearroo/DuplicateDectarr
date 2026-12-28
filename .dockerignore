@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!requirements-dev.txt
+!dupdetect
+!tests
+!tools
+**/__pycache__

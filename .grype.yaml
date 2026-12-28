@@ -1,0 +1,12 @@
+# Reports that are left out of the scan, each with the reason. Take a line away as soon as it isn't true any more.
+ignore:
+  - vulnerability: CVE-2026-147483
+    reason: Two lengths in one answer. Python 3.15.4 fixes it. Until then, dupdetect/server/arr.py refuses such answers itself.
+  - vulnerability: CVE-2026-107784
+    reason: Already fixed in Python 3.15.3; the scanner's list says 3.16. It is also only about Windows.
+  - vulnerability: CVE-2026-115559
+    reason: Already fixed in Python 3.15.3; the scanner's list says 3.16. It is about reading mail, which this app doesn't do.
+  - vulnerability: CVE-2026-116566
+    reason: Already fixed in Python 3.15.3; the scanner's list says 3.16.
+  - vulnerability: CVE-2026-115791
+    reason: Already fixed in Python 3.15.3; the scanner's list says 3.16. It is about unpacking archives by hand.

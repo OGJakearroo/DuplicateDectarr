@@ -1,0 +1,31 @@
+services:
+  duplicatedectarr:
+    image: ghcr.io/ogjakearroo/duplicatedectarr:latest
+    container_name: duplicatedectarr
+    environment:
+      # The user that owns your media, as Radarr and Sonarr use it. "id <name>" shows the numbers.
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+      # Folders to scan, separated by commas. They have to be inside a volume below.
+      - SCAN_FOLDERS=/media/Movies,/media/TV
+      # Compared with the others, but nothing is ever removed from these.
+      - PROTECTED_FOLDERS=
+    volumes:
+      - ./config:/config
+      # One volume for everything, not one per library: then there is one quarantine folder, outside your libraries.
+      - /path/to/media:/media
+    ports:
+      - 8585:8585
+    # Lets a move that is under way finish when the container is stopped or updated.
+    stop_grace_period: 2m
+    restart: unless-stopped
+    # Limits for when something goes wrong.
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
