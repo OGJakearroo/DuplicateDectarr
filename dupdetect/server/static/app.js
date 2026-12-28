@@ -67,6 +67,12 @@ function duration(s) {
 }
 const tag = (text, cls = "", title) => h("span", { cls: "tag " + cls, title }, text);
 const button = (text, onclick, cls = "", more = {}) => h("button", { type: "button", cls, onclick, ...more }, text);
+/** Table cells. On a narrow screen each row becomes a block: ``main`` gets a line of its own, the others go under it with their label. */
+const cell = (label, ...kids) => h("td", { "data-l": label }, kids);
+const numCell = (label, ...kids) => h("td", { cls: "num", "data-l": label }, kids);
+const mainCell = (...kids) => h("td", { cls: "main" }, kids);
+const pickAll = box => h("th", { cls: "pick" }, h("label", {}, box, h("span", { cls: "narrow" }, "Select all")));
+const pickCell = box => h("td", { cls: "pick" }, h("label", {}, box));
 
 function toast(text, bad = false) {
   const t = h("div", { cls: "toast" + (bad ? " bad" : "") }, text);
@@ -230,6 +236,8 @@ const page = () => { const p = location.hash.replace(/^#\/?/, "").split("?")[0];
 async function render() {
   const no = ++renderNo, name = page();
   for (const [k, a] of Object.entries(ui.links)) k === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  const here = ui.links[name], menu = here.parentElement;      // on a phone the menu is a strip that scrolls sideways
+  menu.scrollLeft += here.getBoundingClientRect().left - menu.getBoundingClientRect().left - (menu.clientWidth - here.offsetWidth) / 2;
   document.title = `${PAGES[name]} - DuplicateDectarr`;
   ui.note = null;
   try {
@@ -415,8 +423,9 @@ async function foldersView() {
   const card = p => {
     const rows = h("details", {}, h("summary", {}, count(p.rows.length, "video")), h("div", { cls: "scroll" }, h("table", { cls: "small" },
       h("thead", {}, h("tr", {}, ["Title", "Result", p.other ? "Here" : "Best copy", p.other ? "There" : "Other copy"].map(t => h("th", {}, t)))),
-      h("tbody", {}, p.rows.slice(0, 300).map(r => h("tr", {}, h("td", {}, r.title), h("td", {}, r.verdict),
-        h("td", { cls: "path" }, r.here ? baseName(r.here) : "-"), h("td", { cls: "path" }, r.there ? baseName(r.there) : "-")))))));
+      h("tbody", {}, p.rows.slice(0, 300).map(r => h("tr", {}, mainCell(r.title), h("td", {}, r.verdict),
+        h("td", { cls: "path wide", "data-l": p.other ? "Here" : "Best copy" }, r.here ? baseName(r.here) : "-"),
+        h("td", { cls: "path wide", "data-l": p.other ? "There" : "Other copy" }, r.there ? baseName(r.there) : "-")))))));
     const side = (path, which, info) => h("div", { cls: "side" }, h("div", { cls: "path" }, path), h("div", { cls: "small dim" }, info),
       p.other && h("div", { cls: "row" }, which === "folder" && p.suggest && tag("Remove", "remove"),
         button("Move this folder to quarantine...", () => askMove({ folders: [{ pair: p.id, side: which }] }, () => {}),
@@ -448,8 +457,8 @@ async function untrackedView() {
 
   const files = i => h("table", { cls: "small" }, h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", {}, "Downloaded"), h("th", {}, "Requested by"),
     h("th", { cls: "num" }, "Size"))), h("tbody", {}, i.files.slice(0, 2000).map(f => h("tr", {},
-      h("td", { cls: "path" }, f.path.startsWith(i.folder + "/") ? f.path.slice(i.folder.length + 1) : f.path, " ", f.silent && noSound("No sound")),
-      h("td", { cls: "nowrap" }, day(f.added)), h("td", {}, people(f.by)), h("td", { cls: "num" }, size(f.size))))));
+      h("td", { cls: "path main" }, f.path.startsWith(i.folder + "/") ? f.path.slice(i.folder.length + 1) : f.path, " ", f.silent && noSound("No sound")),
+      h("td", { cls: "nowrap", "data-l": "Downloaded" }, day(f.added)), cell("Requested by", people(f.by)), numCell("Size", size(f.size))))));
   look.picked.forEach(id => items.some(i => i.id === id && canFix(i)) || look.picked.delete(id));
   const bar = h("div", { cls: "selection", hidden: true });
   let shown = [];
@@ -484,12 +493,12 @@ async function untrackedView() {
     const title = button(i.title, () => show(more.hidden), "show", { title: "Show the files" });
     show(look.open.has(i.id));
     const from = day(i.first), to = day(i.last);
-    return [h("tr", {}, h("td", {}, box), h("td", {}, title, " ", i.known && tag(`In ${i.known}, not linked`, "warn", `${i.known} has this title, but doesn't track these files`), " ",
+    return [h("tr", { cls: "pickable" }, pickCell(box), mainCell(title, " ", i.known && tag(`In ${i.known}, not linked`, "warn", `${i.known} has this title, but doesn't track these files`), " ",
       i.silent > 0 && noSound(mute(i) ? "No sound" : `${i.silent} without sound`),
       h("div", { cls: "path dim" }, i.folder)),
-      h("td", { cls: "num" }, i.files.length.toLocaleString()), h("td", { cls: "num" }, size(i.size)),
-      h("td", {}, from === to ? to : `${from} to ${to}`),
-      h("td", {}, i.by.length ? i.by.map(b => h("div", {}, b.name, b.when && h("span", { cls: "dim small" }, `, ${day(b.when)}`))) : people([]))), more];
+      numCell("Files", i.files.length.toLocaleString()), numCell("Size", size(i.size)),
+      cell("Downloaded", from === to ? to : `${from} to ${to}`),
+      cell("Requested by", i.by.length ? i.by.map(b => h("div", {}, b.name, b.when && h("span", { cls: "dim small" }, `, ${day(b.when)}`))) : people([]))), more];
   };
 
   const ORDER = { new: (a, b) => b.last - a.last, old: (a, b) => a.first - b.first, size: (a, b) => b.size - a.size,
@@ -526,7 +535,7 @@ async function untrackedView() {
     !apps.radarr && h("p", { cls: "notice info" }, "Movies are left out, because Radarr isn't connected."),
     !apps.seerr && h("p", { cls: "notice info" }, "To see who requested them, add Seerr in ", settings(), "."),
     filters, total,
-    h("div", { cls: "panel" }, h("div", { cls: "scroll" }, h("table", { cls: "untracked" }, h("thead", {}, h("tr", {}, h("th", {}, all), h("th", {}, "Title"), h("th", { cls: "num" }, "Files"),
+    h("div", { cls: "panel" }, h("div", { cls: "scroll" }, h("table", { cls: "untracked" }, h("thead", {}, h("tr", {}, pickAll(all), h("th", {}, "Title"), h("th", { cls: "num" }, "Files"),
       h("th", { cls: "num" }, "Size"), h("th", {}, "Downloaded"), h("th", {}, "Requested by"))), body))),
     h("p", { cls: "dim small" }, "Downloaded is the earliest date known: that of the video, or the one in its .nfo file. ",
       "If a video was re-encoded and has no date in an .nfo file, this is the date of the re-encode."), bar];
@@ -609,9 +618,9 @@ async function silentView() {
     const b = h("input", { type: "checkbox", "data-id": i.id, "aria-label": `Select ${i.title} ${i.episode}`.trim(), disabled: !!i.why, title: i.why,
       onchange: () => { b.checked ? again.add(i.id) : again.delete(i.id); sync(); } });
     boxes.push(b);
-    return h("tr", {}, h("td", {}, b), h("td", {}, h("strong", {}, i.title), i.episode && ` ${i.episode}`, " ",
+    return h("tr", { cls: "pickable" }, pickCell(b), mainCell(h("strong", {}, i.title), i.episode && ` ${i.episode}`, " ",
       i.tracked ? tag(`In ${i.tracked}`, "app") : tag("Untracked", "warn"), h("div", { cls: "path dim" }, i.path), i.why && h("div", { cls: "small" }, `${i.why}.`)),
-      h("td", { cls: "num" }, size(i.size)), h("td", {}, day(i.added)), h("td", {}, news(i.asked)));
+      numCell("Size", size(i.size)), cell("Downloaded", day(i.added)), h("td", { cls: i.asked ? "wide" : null, "data-l": "New copy" }, news(i.asked)));
   });
   sync();
   return [heading("No sound", checkButton()),
@@ -620,7 +629,7 @@ async function silentView() {
     unread > 0 && h("p", { cls: "notice info" }, `${count(unread, "video")} not looked at yet. That happens during a library check.`),
     unreadable > 0 && h("p", { cls: "notice info" }, `${count(unreadable, "video")} can't be read, so it isn't known whether there is sound. See Problems.`),
     items.length ? [h("p", { cls: "dim" }, `${count(items.length, "video")}, ${size(items.reduce((n, i) => n + i.size, 0))}`),
-      h("div", { cls: "panel" }, h("div", { cls: "scroll" }, h("table", { cls: "untracked" }, h("thead", {}, h("tr", {}, h("th", {}, all), h("th", {}, "Video"),
+      h("div", { cls: "panel" }, h("div", { cls: "scroll" }, h("table", { cls: "untracked" }, h("thead", {}, h("tr", {}, pickAll(all), h("th", {}, "Video"),
         h("th", { cls: "num" }, "Size"), h("th", {}, "Downloaded"), h("th", {}, "New copy"))), h("tbody", {}, rows))))]
       : ready && !unread && !unreadable && h("p", { cls: "empty" }, "Every video has sound."), bar];
 }
@@ -680,15 +689,15 @@ async function quarantineView() {
     const b = h("input", { type: "checkbox", "data-id": i.id, "aria-label": `Select ${baseName(i.original)}`,
       onchange: () => { b.checked ? chosen.add(i.id) : chosen.delete(i.id); sync(); } });
     boxes.push(b);
-    return h("tr", {}, h("td", {}, b), h("td", {}, h("div", {}, baseName(i.original), " ", STATE[i.state].cloneNode ? STATE[i.state].cloneNode(true) : ""),
+    return h("tr", { cls: "pickable" }, pickCell(b), mainCell(h("div", {}, baseName(i.original), " ", STATE[i.state].cloneNode ? STATE[i.state].cloneNode(true) : ""),
       h("div", { cls: "path dim" }, dirName(i.original)), h("div", { cls: "small dim" }, i.kind === "folder" ? "Whole folder" : "",
-        i.extras ? `with ${count(i.extras, "extra file")}` : "")), h("td", { cls: "nowrap small" }, when(i.ts)), h("td", { cls: "num" }, size(i.size)));
+        i.extras ? `with ${count(i.extras, "extra file")}` : "")), h("td", { cls: "nowrap small", "data-l": "Moved" }, when(i.ts)), numCell("Size", size(i.size)));
   });
   sync();
   return [heading("Quarantine"), h("p", { cls: "dim" }, items.length
     ? `${count(items.length, "item")}, ${size(items.reduce((n, i) => n + i.size, 0))}. They still take up space until you delete them here.` : ""),
     items.length ? h("div", { cls: "panel" }, h("div", { cls: "row" }, total, forget, restore, remove),
-      h("div", { cls: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, all), h("th", {}, "Original place"), h("th", {}, "Moved"), h("th", { cls: "num" }, "Size"))),
+      h("div", { cls: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, pickAll(all), h("th", {}, "Original place"), h("th", {}, "Moved"), h("th", { cls: "num" }, "Size"))),
         h("tbody", {}, rows)))) : h("p", { cls: "empty" }, "The quarantine is empty.")];
 }
 
@@ -700,15 +709,15 @@ async function activityView() {
     move: "Moved to its show" };
   const state = s => s === "done" ? "" : tag(s === "failed" ? "Failed" : "Stopped", s === "failed" ? "bad" : "warn");
   return [heading("Activity", checkButton()),
-    h("section", { cls: "panel" }, h("h2", {}, "File history"), hist.records.length ? h("div", { cls: "scroll" }, h("table", { cls: "small" },
+    h("section", { cls: "panel" }, h("h2", {}, "File history"), hist.records.length ? h("div", { cls: "scroll" }, h("table", { cls: "small log" },
       h("tbody", {}, hist.records.map(r => h("tr", {}, h("td", { cls: "nowrap" }, when(r.ts)),
         h("td", {}, r.result === "ok" ? NAMES[r.action] || r.action : tag(`Not done: ${r.action}`, "bad")),
-        h("td", {}, h("span", { cls: "path" }, r.original || r.src), r.action === "move" && h("div", { cls: "path dim" }, `to ${r.dest}`),
+        mainCell(h("span", { cls: "path" }, r.original || r.src), r.action === "move" && h("div", { cls: "path dim" }, `to ${r.dest}`),
           (r.error || r.note) && h("div", { cls: "dim" }, r.error || r.note)),
         h("td", { cls: "num" }, r.size ? size(r.size) : "")))))) : h("p", { cls: "dim" }, "No file has been moved yet.")),
-    h("section", { cls: "panel" }, h("h2", {}, "Tasks"), h("div", { cls: "scroll" }, h("table", { cls: "small" },
+    h("section", { cls: "panel" }, h("h2", {}, "Tasks"), h("div", { cls: "scroll" }, h("table", { cls: "small log" },
       h("tbody", {}, jobs.finished.map(j => h("tr", {}, h("td", { cls: "nowrap" }, when(j.started)), h("td", {}, j.title, " ", state(j.state)),
-        h("td", {}, j.message), h("td", { cls: "num" }, duration(j.finished - j.started))))))))];
+        mainCell(j.message), h("td", { cls: "num" }, duration(j.finished - j.started))))))))];
 }
 
 // --- problems ------------------------------------------------------------------------------------------------------------------
@@ -717,11 +726,11 @@ async function problemsView() {
   const d = await api("issues");
   return [heading("Problems", checkButton()),
     h("section", { cls: "panel" }, h("h2", {}, "Files and folders with problems"), d.issues.length ? h("div", { cls: "scroll" }, h("table", { cls: "small" },
-      h("tbody", {}, d.issues.slice(0, 1000).map(i => h("tr", {}, h("td", { cls: "path" }, i.path), h("td", {}, i.problem)))))) : h("p", { cls: "dim" }, "None.")),
+      h("tbody", {}, d.issues.slice(0, 1000).map(i => h("tr", {}, h("td", { cls: "path main" }, i.path), h("td", {}, i.problem)))))) : h("p", { cls: "dim" }, "None.")),
     h("section", { cls: "panel" }, h("h2", {}, "Videos that are not compared"),
       h("p", { cls: "dim small" }, "Samples, trailers and videos under the size limit in Settings."),
       d.ignored.length > 0 && h("details", {}, h("summary", {}, count(d.ignored.length, "video")), h("div", { cls: "scroll" }, h("table", { cls: "small" },
-        h("tbody", {}, d.ignored.slice(0, 1000).map(i => h("tr", {}, h("td", { cls: "path" }, i.path), h("td", {}, i.reason), h("td", { cls: "num" }, size(i.size))))))))),
+        h("tbody", {}, d.ignored.slice(0, 1000).map(i => h("tr", {}, h("td", { cls: "path main" }, i.path), h("td", {}, i.reason), h("td", { cls: "num" }, size(i.size))))))))),
   ];
 }
 

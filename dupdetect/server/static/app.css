@@ -49,7 +49,7 @@ label.check input { margin-top: .15rem; }
 /* frame */
 .frame { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); min-height: 100vh; }
 nav { background: var(--panel); border-right: 1px solid var(--line); padding: 1rem .6rem; display: flex; flex-direction: column;
-  gap: .15rem; position: sticky; top: 0; height: 100vh; }
+  gap: .15rem; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; }
 .brand { display: flex; align-items: center; gap: .6rem; font-weight: 650; padding: .1rem .6rem 1rem; }
 .brand img { width: 1.7rem; height: 1.7rem; }
 nav a { color: var(--dim); text-decoration: none; padding: .5rem .7rem; border-radius: 6px; display: flex; justify-content: space-between; }
@@ -105,6 +105,9 @@ th, td { padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--line); v
 tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.pick label { display: inline-flex; align-items: center; gap: .55rem; }
+.narrow { display: none; }
+
 button.show { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 button.show::before { content: "\25B8"; display: inline-block; width: 1.1em; color: var(--dim); }
 button.show[aria-expanded=true]::before { content: "\25BE"; }
@@ -130,10 +133,10 @@ button.show:hover { color: var(--accent); }
 /* dialog and messages */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(46rem, calc(100vw - 2rem)); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
-dialog form { display: flex; flex-direction: column; max-height: 85vh; }
+dialog form { display: flex; flex-direction: column; max-height: 85vh; max-height: 85dvh; }
 dialog header { padding: 1rem 1.2rem .4rem; }
 dialog .body { padding: .3rem 1.2rem 1rem; overflow: auto; }
-dialog footer { padding: .8rem 1.2rem; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: .6rem; }
+dialog footer { padding: .8rem 1.2rem; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; }
 dialog ul { padding-left: 1.1rem; margin: .5rem 0; }
 dialog li { margin: .35rem 0; }
 #toasts { position: fixed; right: 1rem; top: 1rem; display: grid; gap: .5rem; z-index: 5; max-width: min(26rem, calc(100vw - 2rem)); }
@@ -145,11 +148,45 @@ dialog li { margin: .35rem 0; }
   .copy .verdict { grid-column: 2; }
   .copy .size { grid-column: 3; grid-row: 1; }
   .copy .what, .copy .quality { grid-column: 2 / -1; }
+
+  /* Tables: too narrow for columns, so every row becomes a block. The headings go; cells carry their own label. */
+  .scroll { overflow-x: visible; }
+  table, thead, tbody { display: block; }
+  .untracked { min-width: 0; }
+  thead th { display: none; }
+  thead th.pick { display: block; border: 0; padding: 0 0 .5rem; }
+  .pick label { padding: .5rem .6rem .5rem 0; }
+  .narrow { display: inline; font-size: .95rem; color: var(--text); }
+  tr { display: flex; flex-wrap: wrap; gap: .15rem 1.1rem; position: relative; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  thead tr { padding: 0; border: 0; }
+  tr.pickable { padding-left: 2.1rem; }
+  tbody tr:last-child { border-bottom: 0; }
+  td, td.num { display: block; border: 0; padding: 0; min-width: 0; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  td.main, td.wide, .more > td { flex: 1 1 100%; }
+  td.pick { position: absolute; left: 0; top: .35rem; }
+  td[data-l]::before { content: attr(data-l) " "; color: var(--dim); font: .82rem system-ui, sans-serif; }
+  td[data-l] > div { display: inline; }
+  td.wide[data-l] > div { display: block; }
+  td[data-l]:not(.wide) > div + div::before { content: "; "; }
+  .log td.main { order: 1; }
+  .more { padding: 0; }
+  .more > td { padding: .2rem .8rem; border-radius: 6px; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }      /* smaller, and an iPhone zooms in when you tap it */
 }
 @media (max-width: 46rem) {
   .frame { display: block; }
-  nav { position: static; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: .5rem; }
-  nav a { flex: none; gap: .4rem; }
+  nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: .5rem; }
+  nav a { flex: none; gap: .4rem; padding: .65rem .7rem; }
+  nav a[aria-current] { box-shadow: inset 0 -3px var(--accent); }
+  nav .foot { flex: none; }
+  nav .foot button { white-space: nowrap; padding: .4rem 0; }
+  button { min-height: 2.6rem; }
+  button.show { min-height: 0; padding: .2rem 0; }
+  label.check { padding: .25rem 0; }
+  .panel > .row > span.grow:first-child { flex-basis: 100%; min-height: 1.45em; }      /* what is selected: a line of its own, so the buttons stay put */
+  .copy > input[type=checkbox] { width: 1.6rem; height: 1.6rem; }
+  .filters input { flex: 1 1 100%; }
+  .filters select { flex: 1 1 auto; min-width: 0; }
   .brand span, nav .foot .dim { display: none; }
   .brand { padding: .1rem .5rem; }
   nav .foot { margin: 0; padding: .45rem .5rem; }

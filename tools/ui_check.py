@@ -302,6 +302,15 @@ with sync_playwright() as p:
     shot("14-phone")
     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert wide <= 0, f"the page is {wide} px too wide on a phone"
+    for name in ("Folders", "Untracked", "No sound", "Quarantine", "Activity", "Problems", "Settings"):
+        go(name)
+        page.evaluate("document.querySelectorAll('main details').forEach(d => { d.open = true; })")
+        wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        assert wide <= 0, f"the {name} page is {wide} px too wide on a phone"
+        thin = page.evaluate("""[...document.querySelectorAll('main .path')].filter(e => e.textContent.length > 40 && e.offsetParent
+            && e.closest('td, div, section').getBoundingClientRect().width < 200).map(e => e.textContent)""")
+        assert not thin, f"the {name} page squeezes long paths into a narrow column on a phone: {thin[:2]}"
+        shot(f"21-phone-{name.lower().replace(' ', '-')}")
     page.set_viewport_size({"width": 1360, "height": 900})
 
     # API key
